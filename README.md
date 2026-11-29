@@ -6,7 +6,9 @@ Built with Phaser 3 + Vite + TypeScript. All art is drawn from shapes and all so
 
 ## Play
 
-**Online:** _link coming soon_ (open it on two devices, choose PLAY ONLINE, use the same `?room=` name).
+**▶ Play: [frame-lock.onrender.com](https://frame-lock.onrender.com)**
+
+Open it on two devices (phones, tablets or computers, any network), add the same room name to both, e.g. `https://frame-lock.onrender.com/?room=yourname`, and choose **PLAY ONLINE**. The first device in is the host and picks real-time or turn-based. It's on a free server that sleeps when idle: if the page takes a minute the first time, it's waking up.
 
 ## Run it yourself
 

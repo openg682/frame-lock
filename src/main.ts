@@ -10,6 +10,7 @@ import { MenuScene, StoppedScene } from './scenes/MenuScene';
 import { HowToScene } from './scenes/HowToScene';
 import { match } from './systems/Match';
 import { IS_TOUCH } from './systems/Tilt';
+import { music } from './systems/Music';
 
 const game = new Phaser.Game({
   type: Phaser.WEBGL,
@@ -44,4 +45,4 @@ if (IS_TOUCH) {
 }
 
 // Dev-only handles for debugging from the console / automated smoke tests.
-if (import.meta.env.DEV) Object.assign(window, { __FRAMELOCK: game, __match: match });
+if (import.meta.env.DEV) Object.assign(window, { __FRAMELOCK: game, __match: match, __music: music });

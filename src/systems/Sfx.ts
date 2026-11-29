@@ -27,6 +27,14 @@ class Sfx {
   private master?: GainNode;
   private noiseBuf?: AudioBuffer;
 
+  private unlockHooks: ((ctx: AudioContext, master: GainNode) => void)[] = [];
+
+  /** Run once audio exists (now, if it already does). Music builds its mixer this way. */
+  onUnlock(fn: (ctx: AudioContext, master: GainNode) => void) {
+    if (this.ctx && this.master) fn(this.ctx, this.master);
+    else this.unlockHooks.push(fn);
+  }
+
   unlock() {
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -39,6 +47,9 @@ class Sfx {
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = this.noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const hooks = this.unlockHooks;
+      this.unlockHooks = [];
+      hooks.forEach((h) => h(this.ctx!, this.master!));
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }

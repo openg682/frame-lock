@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../systems/Music';
 import { CONFIG, COLORS } from '../config';
 import { match, type GameMode } from '../systems/Match';
 import { net } from '../net/Net';
@@ -39,6 +40,7 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   create() {
+    music.play('title');
     const W = CONFIG.GAME_W;
     const H = CONFIG.GAME_H;
     const cx = W / 2;

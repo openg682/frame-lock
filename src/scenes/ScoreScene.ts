@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../systems/Music';
 import { CONFIG, COLORS } from '../config';
 import { LEVELS } from '../levels';
 import { match } from '../systems/Match';
@@ -22,6 +23,7 @@ export class ScoreScene extends Phaser.Scene {
   }
 
   create() {
+    music.play('score');
     this.announce = null;
     const W = CONFIG.GAME_W;
     const H = CONFIG.GAME_H;

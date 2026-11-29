@@ -17,6 +17,7 @@ import { softGlow } from '../ui/theme';
 import { readSnapshot, type Snapshot } from '../net/Snapshot';
 import { KEY_TO_STEP, TurnPlan, parsePlan, predictPath, type Step } from '../systems/TurnPlan';
 import { IS_TOUCH, tilt } from '../systems/Tilt';
+import { music } from '../systems/Music';
 
 /**
  * intro: level card, nothing moves. plan: turn-based mode, the runner plans
@@ -75,6 +76,8 @@ export class GameScene extends Phaser.Scene {
   autoGoMs = -1;
   private planG!: Phaser.GameObjects.Graphics;
   private sentPlan = '';
+  /** Devil side: was the delayed ghost visible last frame (its vanishing = the devil sees a death). */
+  private ghostWasVisible = true;
 
   runnerCam!: Phaser.Cameras.Scene2D.Camera;
   devilCam!: Phaser.Cameras.Scene2D.Camera;
@@ -240,6 +243,25 @@ export class GameScene extends Phaser.Scene {
     this.scene.launch('Hud');
     this.scene.bringToTop('Hud');
     this.recordSample();
+    this.ghostWasVisible = true;
+    music.play(this.localRole === 'devil' ? 'devil' : 'runner', this.levelIndex);
+  }
+
+  /** Keep the music in step with the game (both online roles, host or guest). */
+  private syncMusic() {
+    music.update({
+      role: this.localRole,
+      phase: this.phase,
+      inDesync: this.inDesync,
+      knocked: this.isFrozen,
+      timeLeftMs: this.timeLeftMs,
+      turnMode: this.turnMode,
+    });
+    if (this.localRole === 'devil') {
+      const seen = this.devil.ghostSample.visible;
+      if (this.ghostWasVisible && !seen) music.devilSawDeath();
+      this.ghostWasVisible = seen;
+    }
   }
 
   // ------------------------------------------------------------------ online
@@ -408,6 +430,7 @@ export class GameScene extends Phaser.Scene {
       this.runner.syncView();
       this.updateEcho();
       this.drawPlanPreview();
+      this.syncMusic();
       return;
     }
 
@@ -428,6 +451,7 @@ export class GameScene extends Phaser.Scene {
       this.runner.syncView();
       this.updateEcho();
       this.drawPlanPreview();
+      this.syncMusic();
       this.sendSnapshots(rawDelta);
       return;
     }
@@ -500,6 +524,7 @@ export class GameScene extends Phaser.Scene {
     this.runner.syncView();
     this.updateEcho();
     this.drawPlanPreview();
+    this.syncMusic();
     this.sendSnapshots(rawDelta);
   }
 

@@ -143,6 +143,10 @@ export const CONFIG = {
 
   // --------------------------------------------------------------- audio
   MASTER_VOLUME: 0.35,
+  /** Music level under the master volume (sound effects stay at 1). */
+  MUSIC_VOLUME: 0.5,
+  /** Turn-based music tempo: an eighth note lasts exactly one planned step (60 / bpm / 2 = STEP_MS). */
+  TURN_BPM: 100,
 } as const;
 
 /** Values that can change while the game runs (debug keys). */

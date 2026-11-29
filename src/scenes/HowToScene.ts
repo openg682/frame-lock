@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../systems/Music';
 import { CONFIG, COLORS, TRAPS, TRAP_ORDER } from '../config';
 import { LEVELS } from '../levels';
 import { onKeyDown } from '../systems/Keys';
@@ -13,6 +14,7 @@ export class HowToScene extends Phaser.Scene {
   }
 
   create() {
+    music.play('title');
     const W = CONFIG.GAME_W;
     const H = CONFIG.GAME_H;
     this.cameras.main.setBackgroundColor(COLORS.screenBg).fadeIn(200);

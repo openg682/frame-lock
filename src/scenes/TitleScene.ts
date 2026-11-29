@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../systems/Music';
 import { CONFIG, COLORS } from '../config';
 import { match, type GameMode } from '../systems/Match';
 import { LEVELS } from '../levels';
@@ -57,6 +58,16 @@ const ABOUT: { title: string; color: number; lines: string[] }[] = [
     color: COLORS.danger,
     lines: ['Closes the game and both servers', '(the dev server and the online relay).'],
   },
+  {
+    title: 'MUSIC',
+    color: 0xb8bfdc,
+    lines: [
+      'Original synth themes, made in code.',
+      'They go out of sync with you: purple',
+      'zones drag the beat, and the devil',
+      "hears the runner's drums half a second late.",
+    ],
+  },
 ];
 
 /** Title: logo, a runner hopping with its delayed ghost behind it, and the mode menu. */
@@ -78,6 +89,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create() {
+    music.play('title');
     const W = CONFIG.GAME_W;
     const H = CONFIG.GAME_H;
     const cx = W / 2;
@@ -138,6 +150,12 @@ export class TitleScene extends Phaser.Scene {
       { label: 'LOCAL  ·  TURN-BASED (dev)', key: '2', color: COLORS.energy, visible: () => SHOW_LOCAL, action: () => start('turns') },
       { label: 'HOW TO PLAY', key: 'H', color: 0xb8bfdc, action: () => this.scene.start('HowTo') },
       {
+        label: `MUSIC: ${music.muted ? 'OFF' : 'ON'}`,
+        key: 'M',
+        color: 0xb8bfdc,
+        action: (): void => this.menu.setLabel('M', `MUSIC: ${music.toggleMute() ? 'ON' : 'OFF'}`),
+      },
+      {
         label: 'STOP GAME & CLOSE SERVERS',
         key: 'Q',
         color: COLORS.danger,
@@ -191,7 +209,7 @@ export class TitleScene extends Phaser.Scene {
     // which entry is highlighted: PLAY ONLINE, [local dev rows], HOW TO PLAY, [STOP]
     const local = SHOW_LOCAL ? 2 : 0;
     const i = this.menu.index;
-    const idx = i === 0 ? 0 : i <= local ? i : i === local + 1 ? 3 : 4;
+    const idx = i === 0 ? 0 : i <= local ? i : i === local + 1 ? 3 : i === local + 2 ? 5 : 4;
     if (idx !== this.shownAbout) {
       this.shownAbout = idx;
       this.drawAbout(idx);

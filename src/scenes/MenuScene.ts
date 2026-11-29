@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { music } from '../systems/Music';
 import { CONFIG, COLORS } from '../config';
 import { onKeyDown } from '../systems/Keys';
 import { sfx } from '../systems/Sfx';
@@ -26,7 +27,7 @@ export class MenuScene extends Phaser.Scene {
     this.add.rectangle(0, 0, W, H, 0x05060b, 0.78).setOrigin(0).setInteractive(); // swallow clicks
     const g = this.add.graphics();
     const pw = 460;
-    const ph = 330;
+    const ph = 382;
     const px = cx - pw / 2;
     const py = 170;
     panel(g, px, py, pw, ph, { radius: 18, fill: 0x0c0e19, alpha: 0.98 });
@@ -47,8 +48,14 @@ export class MenuScene extends Phaser.Scene {
       this.scene.resume('Game');
       this.scene.stop();
     };
-    const menu = new Menu(this, px + 30, py + 104, pw - 60, [
+    const menu: Menu = new Menu(this, px + 30, py + 104, pw - 60, [
       { label: 'RESUME', key: 'R', action: resume },
+      {
+        label: `MUSIC: ${music.muted ? 'OFF' : 'ON'}`,
+        key: 'M',
+        color: 0xb8bfdc,
+        action: (): void => menu.setLabel('M', `MUSIC: ${music.toggleMute() ? 'ON' : 'OFF'}`),
+      },
       {
         label: 'QUIT TO TITLE',
         key: 'T',
@@ -116,6 +123,7 @@ export class StoppedScene extends Phaser.Scene {
         weight: 'normal',
       });
     }
+    music.stop();
     // nothing left to animate: stop the game loop once this frame is drawn
     this.time.delayedCall(150, () => this.game.loop.sleep());
   }

@@ -135,6 +135,20 @@ Both players open `https://<host-ip>:5173/?room=<name>` and choose **PLAY ONLINE
 
 Online, each device gets the full screen for its own role. The runner sees only their own view (traps appear only once active). The devil sees the whole level, every trap, and the runner 0.5 s late, plus real network latency on top (shown as `+Nms net`).
 
+## Music
+
+Original synth themes, composed in code ([`src/systems/Music.ts`](src/systems/Music.ts)): no audio files, no licences. A small step-sequencer schedules WebAudio drums, bass, arpeggios and pads a beat ahead. Themes: **SIGNAL** (menus), **RUN** (runner), **WATCHER** (devil), **DEBRIEF** (between levels). Each level shifts the key and nudges the tempo. **M** (or the menu) turns music on/off, and it's remembered.
+
+The music is out of sync too:
+
+- **Polymeter:** arpeggios loop over 5, 7 or 11 steps against a 16-step beat, so they drift and only realign every few bars.
+- **The devil hears the runner late:** the devil's theme carries the runner's drums through a 0.5 s delay, half a beat-and-a-bit behind their own.
+- **Desync zones:** the runner's drums slide 0.15 s behind the melody (the same lag as the controls) and the melody wobbles out of tune.
+- **Frame dropped:** a spring knock stutters and muffles the mix.
+- **Deaths tape-stop the music**: on the devil's side when the devil sees it, half a second late.
+- **Turn-based:** the beat drops out while planning and lands back on step 1 when the turn plays; at 100 BPM each planned step is exactly one eighth note.
+- **Last 10 seconds:** the tempo picks up.
+
 ## Match and scoring
 
 10 levels of 40 × 18 tiles. Players **swap roles after every level**. In local split-screen, each half scrolls to follow its player.

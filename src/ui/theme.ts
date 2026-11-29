@@ -171,6 +171,15 @@ export class Menu {
     this.enabled = on;
   }
 
+  /** Change an item's label (found by its shortcut key). */
+  setLabel(key: string, label: string) {
+    const r = this.rows.find((r) => r.item.key === key);
+    if (r) {
+      r.item.label = label;
+      r.label.setText(label);
+    }
+  }
+
   private visibleRows() {
     return this.rows.filter((r) => r.item.visible?.() ?? true);
   }

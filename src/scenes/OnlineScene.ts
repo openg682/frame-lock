@@ -1,0 +1,307 @@
+import Phaser from 'phaser';
+import { CONFIG, COLORS } from '../config';
+import { match, type GameMode } from '../systems/Match';
+import { net } from '../net/Net';
+import { onKeyDown } from '../systems/Keys';
+import { sfx } from '../systems/Sfx';
+import { filmEdges, keyLabel, panel, screenBackdrop, text, hex } from '../ui/theme';
+import { IS_TOUCH, tilt } from '../systems/Tilt';
+
+type TiltStep = 'enable' | 'center' | 'right' | 'done';
+
+const MODES: { id: GameMode; name: string; sub: string; color: number }[] = [
+  { id: 'realtime', name: 'REAL-TIME', sub: 'run and trap live', color: COLORS.accent },
+  { id: 'turns', name: 'TURN-BASED', sub: `plan ${CONFIG.PLAN_STEPS} steps per turn`, color: COLORS.energy },
+];
+
+/** Online lobby: connect to the relay, wait for the second device; the host picks the mode and starts. */
+export class OnlineScene extends Phaser.Scene {
+  private message = '';
+  private rows: Phaser.GameObjects.Text[] = [];
+  private dots!: Phaser.GameObjects.Graphics;
+  private modeG!: Phaser.GameObjects.Graphics;
+  private modeTexts: Phaser.GameObjects.Text[] = [];
+  private modeNote!: Phaser.GameObjects.Text;
+  private prompt!: Phaser.GameObjects.Text;
+  private mode: GameMode = 'realtime';
+  // touchscreen: tilt setup
+  private tiltStep: TiltStep = 'enable';
+  private tiltG?: Phaser.GameObjects.Graphics;
+  private tiltMsg?: Phaser.GameObjects.Text;
+  private tiltBtn?: Phaser.GameObjects.Text;
+
+  constructor() {
+    super('Online');
+  }
+
+  init(data: { message?: string }) {
+    this.message = data?.message ?? '';
+  }
+
+  create() {
+    const W = CONFIG.GAME_W;
+    const H = CONFIG.GAME_H;
+    const cx = W / 2;
+    this.mode = match.mode;
+    this.cameras.main.setBackgroundColor(COLORS.screenBg).fadeIn(250);
+    screenBackdrop(this, W, H);
+    const g = this.add.graphics();
+    filmEdges(g, W, H);
+
+    text(this, cx, 44, 'ONLINE  ·  2 DEVICES', { size: 34, ox: 0.5, weight: '900', spacing: 4, color: COLORS.good });
+    text(this, cx, 94, 'Each device gets the full screen for its own role. The runner never sees trap warnings,\nand the devil feed lags by the designed delay plus real network latency.', {
+      size: 13,
+      color: COLORS.dim,
+      ox: 0.5,
+      align: 'center',
+      weight: 'normal',
+    }).setLineSpacing(4);
+
+    // ---- connection panel
+    const px = 150;
+    const py = 160;
+    const pw = 460;
+    const ph = 250;
+    panel(g, px, py, pw, ph, { radius: 16 });
+    text(this, px + 22, py + 18, 'CONNECTION', { size: 11, color: COLORS.dim, spacing: 3 });
+    this.dots = this.add.graphics();
+    const labels = ['SERVER', 'ROOM', 'YOU', 'OPPONENT', 'PING'];
+    this.rows = labels.map((l, i) => {
+      text(this, px + 22, py + 54 + i * 36, l, { size: 11, color: COLORS.dim, spacing: 2 });
+      return text(this, px + 140, py + 52 + i * 36, '', { size: 14, mono: true, color: 0xe8ecff });
+    });
+
+    // ---- mode panel
+    const mx = 650;
+    const mw = 480;
+    panel(g, mx, py, mw, ph, { radius: 16 });
+    text(this, mx + 22, py + 18, 'GAME MODE', { size: 11, color: COLORS.dim, spacing: 3 });
+    this.modeG = this.add.graphics();
+    this.modeTexts = [];
+    MODES.forEach((m, i) => {
+      const x = mx + 22 + i * 224;
+      this.modeTexts.push(text(this, x + 102, py + 96, m.name, { size: 18, ox: 0.5, weight: '900', spacing: 2 }));
+      this.modeTexts.push(text(this, x + 102, py + 126, m.sub, { size: 12, ox: 0.5, color: COLORS.dim, weight: 'normal' }));
+      const zone = this.add.zone(x, py + 56, 210, 110).setOrigin(0).setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => this.pick(m.id));
+    });
+    this.modeNote = text(this, mx + mw / 2, py + 200, '', { size: 12, ox: 0.5, color: COLORS.dim, weight: 'normal' });
+
+    this.prompt = text(this, cx, 470, '', { size: 22, ox: 0.5, weight: '900', spacing: 2, color: COLORS.energy });
+    // tap the prompt to start (host) or retry
+    this.add
+      .zone(cx - 360, 446, 720, 50)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => (net.online ? this.startMatch() : net.connect()));
+
+    const hy = 528;
+    panel(g, 150, hy, 980, 112, { radius: 16, fill: 0x0b0d18 });
+    if (IS_TOUCH) this.buildTiltSetup(hy);
+    else {
+      // ---- setup help
+      text(this, 172, hy + 16, 'SETUP', { size: 11, color: COLORS.dim, spacing: 3 });
+      text(
+        this,
+        172,
+        hy + 40,
+        'One computer runs  npm run server  and  npm run dev -- --host\n' +
+          'Everyone opens  https://<that computer’s IP>:5173/?room=<any name>  (accept the certificate warning once).\n' +
+          'Phones and tablets work too: tilt to run, tap to jump.',
+        { size: 12, mono: true, color: 0xa4abcc, weight: 'normal' },
+      ).setLineSpacing(6);
+      keyLabel(this, g, 1070, hy + 14, 'ESC');
+      text(this, 1062, hy + 25, 'back', { size: 12, color: COLORS.dim, ox: 1, oy: 0.5, weight: 'normal' });
+    }
+    // back (tap)
+    const back = text(this, 40, 40, IS_TOUCH ? '‹  BACK' : '', { size: 16, color: 0xb8bfdc, oy: 0.5, spacing: 2 });
+    if (IS_TOUCH) {
+      back.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        net.disconnect();
+        this.scene.start('Title');
+      });
+    }
+
+    if (!net.online) net.connect();
+
+    const offs = [
+      net.on('start', (m) => {
+        if (!net.isGuest) return;
+        match.reset();
+        match.levelIndex = Math.max(0, Number(m.level) | 0);
+        if (m.mode === 'turns' || m.mode === 'realtime') match.mode = m.mode;
+        this.scene.start('Game');
+      }),
+      // the host's mode choice, shown on the guest
+      net.on('mode', (m) => {
+        if (net.isGuest && (m.mode === 'turns' || m.mode === 'realtime')) this.mode = m.mode;
+      }),
+      net.on('peer', (m) => {
+        if (m.connected && net.isHost) net.send({ t: 'mode', mode: this.mode });
+      }),
+    ];
+    const offKeys = onKeyDown((e) => {
+      sfx.unlock();
+      if (e.code === 'Escape') {
+        net.disconnect();
+        this.scene.start('Title');
+      } else if (e.code === 'Space' || e.code === 'Enter') {
+        this.startMatch();
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD' || e.code === 'KeyM') {
+        this.pick(this.mode === 'realtime' ? 'turns' : 'realtime');
+      } else if (e.code === 'KeyR' && !net.online) {
+        net.connect();
+      }
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      offKeys();
+      offs.forEach((f) => f());
+    });
+  }
+
+  /** Host, once the second device is here: go. */
+  private startMatch() {
+    if (!net.isHost || !net.peer) return;
+    sfx.lock();
+    match.reset();
+    match.mode = this.mode;
+    net.send({ t: 'start', level: 0, mode: this.mode });
+    this.scene.start('Game');
+  }
+
+  /**
+   * Touchscreen: set up tilt before playing. iOS needs a tap to allow motion,
+   * then the player shows their resting grip and tilts right once, which
+   * teaches the game which way is right on this device.
+   */
+  private buildTiltSetup(hy: number) {
+    this.tiltStep = tilt.status === 'ready' ? (tilt.learned ? 'done' : 'center') : 'enable';
+    text(this, 172, hy + 16, 'TILT CONTROLS', { size: 11, color: COLORS.accent, spacing: 3 });
+    this.tiltMsg = text(this, 172, hy + 40, '', { size: 14, color: 0xc6cbe6, weight: 'normal' }).setLineSpacing(5);
+    this.tiltG = this.add.graphics();
+    this.tiltBtn = text(this, 1010, hy + 56, '', { size: 16, ox: 0.5, oy: 0.5, spacing: 2, color: COLORS.accent });
+    this.add
+      .zone(900, hy + 30, 220, 54)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.onTiltButton());
+  }
+
+  private onTiltButton() {
+    sfx.unlock();
+    sfx.select();
+    if (this.tiltStep === 'enable') {
+      tilt.enable().then((st) => {
+        if (st === 'ready') this.tiltStep = 'center';
+      });
+    } else if (this.tiltStep === 'center') {
+      tilt.center();
+      this.tiltStep = 'right';
+    } else if (this.tiltStep === 'right') {
+      this.tiltStep = 'done'; // skip: keep the guessed direction
+    } else {
+      this.tiltStep = 'center';
+    }
+  }
+
+  private drawTiltSetup(time: number) {
+    const g = this.tiltG;
+    if (!g || !this.tiltMsg || !this.tiltBtn) return;
+    g.clear();
+    const hy = 528;
+    if (this.tiltStep === 'right' && tilt.learnRight()) {
+      this.tiltStep = 'done';
+      sfx.trapPlace();
+    }
+    let msg = '';
+    let btn = '';
+    switch (this.tiltStep) {
+      case 'enable':
+        msg =
+          tilt.status === 'insecure'
+            ? 'Tilt needs the secure address: open  https://…:5173  (not http).\nUntil then you get on-screen ◀ ▶ buttons.'
+            : tilt.status === 'denied'
+              ? 'Motion access was refused. Allow it in your browser settings and try again,\nor play with the on-screen ◀ ▶ buttons.'
+              : tilt.status === 'unsupported'
+                ? 'This browser has no motion sensor access: you get on-screen ◀ ▶ buttons.'
+                : 'As the runner you tilt the phone to run and tap the screen to jump.\nTap ENABLE to allow the motion sensor.';
+        btn = 'ENABLE TILT';
+        break;
+      case 'center':
+        msg = 'Hold the phone the way you’ll play (landscape, comfortable angle),\nthen tap CENTER.';
+        btn = 'CENTER';
+        break;
+      case 'right':
+        msg = 'Now tilt the phone to the RIGHT, like steering…';
+        btn = 'SKIP';
+        break;
+      case 'done':
+        msg = 'Tilt is ready. Tilt to run, tap anywhere to jump (hold for higher).\nIt re-centres on your grip at the start of every level.';
+        btn = 'RECALIBRATE';
+        break;
+    }
+    this.tiltMsg.setText(msg);
+    this.tiltBtn.setText(btn);
+    const pulse = this.tiltStep === 'right' ? 0.5 + 0.5 * Math.sin(time / 150) : 1;
+    g.fillStyle(0x141626, 1).fillRoundedRect(900, hy + 30, 220, 54, 12);
+    g.lineStyle(2, COLORS.accent, pulse).strokeRoundedRect(900, hy + 30, 220, 54, 12);
+    // live meter
+    if (tilt.active) {
+      const mx = 600;
+      const mw = 260;
+      const a = tilt.axis();
+      g.fillStyle(0x05060b, 1).fillRoundedRect(mx, hy + 84, mw, 10, 5);
+      g.fillStyle(COLORS.accent, 1).fillCircle(mx + mw / 2 + (a * (mw - 10)) / 2, hy + 89, 7);
+      g.lineStyle(1, COLORS.dim, 1).lineBetween(mx + mw / 2, hy + 80, mx + mw / 2, hy + 98);
+    }
+  }
+
+  /** Host only: choose the mode (shown to the guest). */
+  private pick(mode: GameMode) {
+    if (net.isGuest || mode === this.mode) return;
+    this.mode = mode;
+    match.mode = mode;
+    sfx.select();
+    if (net.isHost) net.send({ t: 'mode', mode });
+  }
+
+  update(time: number) {
+    const px = 150;
+    const py = 160;
+    const d = this.dots.clear();
+    const status = net.online ? (net.peer ? 'good' : 'wait') : 'bad';
+    const vals = [
+      net.serverUrl(),
+      net.roomId(),
+      net.online ? `PLAYER ${net.slot + 1}  ${net.isHost ? '(host)' : '(guest)'}` : net.status,
+      net.online ? (net.peer ? 'connected' : 'waiting…') : '—',
+      net.online && net.peer ? `${net.rtt.toFixed(0)} ms${net.serverLag ? `  (+${net.serverLag} ms test lag)` : ''}` : '—',
+    ];
+    this.rows.forEach((t, i) => t.setText(vals[i]));
+    const dotColor = status === 'good' ? COLORS.good : status === 'wait' ? COLORS.energy : COLORS.danger;
+    d.fillStyle(dotColor, 0.6 + 0.4 * Math.sin(time / 200)).fillCircle(px + 128, py + 52 + 3 * 36 + 9, 5);
+    d.fillStyle(net.online ? COLORS.good : COLORS.danger, 1).fillCircle(px + 128, py + 52 + 2 * 36 + 9, 5);
+
+    // mode cards
+    const mg = this.modeG.clear();
+    MODES.forEach((m, i) => {
+      const x = 650 + 22 + i * 224;
+      const sel = this.mode === m.id;
+      mg.fillStyle(sel ? 0x1a1d30 : 0x0b0d18, 1).fillRoundedRect(x, py + 56, 210, 110, 12);
+      mg.lineStyle(sel ? 2 : 1, sel ? m.color : COLORS.panelEdge, 1).strokeRoundedRect(x, py + 56, 210, 110, 12);
+      if (sel) mg.fillStyle(m.color, 1).fillCircle(x + 18, py + 74, 5);
+      this.modeTexts[i * 2].setColor(hex(sel ? m.color : 0x6a7196));
+    });
+    this.modeNote.setText(
+      net.isGuest ? 'the host picks the mode' : net.isHost ? (IS_TOUCH ? 'tap to change' : '← / → or click to change') : 'connect to choose',
+    );
+    this.drawTiltSetup(time);
+
+    let prompt = '';
+    if (!net.online) prompt = this.message || (IS_TOUCH ? 'not connected  ·  tap to retry' : 'not connected  ·  R to retry');
+    else if (!net.peer) prompt = this.message ? `${this.message}  ·  waiting for the second device…` : 'waiting for the second device…';
+    else if (net.isHost) prompt = IS_TOUCH ? 'TAP HERE  ·  START MATCH  (you run first)' : 'SPACE  ·  START MATCH  (you run first)';
+    else prompt = 'waiting for PLAYER 1 to start…  (you are the devil first)';
+    this.prompt.setText(prompt).setAlpha(0.65 + 0.35 * Math.sin(time / 250));
+  }
+}

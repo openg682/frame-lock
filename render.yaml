@@ -1,0 +1,12 @@
+# Render blueprint: one free web service serves the game and runs the online relay.
+services:
+  - type: web
+    name: frame-lock
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

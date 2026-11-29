@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- no pinch-zoom / double-tap zoom: touches are game controls -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#05060b" />
+    <title>FRAME LOCK</title>
+    <link rel="icon" href="data:,">
+    <style>
+      html, body { margin: 0; height: 100%; background: #05060b; overflow: hidden; }
+      body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+      #game { width: 100%; height: 100%; }
+      #rotate {
+        display: none; position: fixed; inset: 0; z-index: 10; background: #05060b; color: #e8ecff;
+        font: 700 20px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif; letter-spacing: 1px;
+        align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 24px;
+      }
+      #rotate .icon { font-size: 56px; color: #3ef0ff; animation: turn 1.6s ease-in-out infinite; }
+      #rotate small { color: #5a6088; font-weight: 500; font-size: 14px; }
+      @keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+      /* phones held upright: the game is landscape only */
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="rotate"><div class="icon">▯</div>TURN YOUR PHONE SIDEWAYS<small>FRAME LOCK plays in landscape</small></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

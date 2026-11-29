@@ -171,6 +171,11 @@ export class Menu {
     this.enabled = on;
   }
 
+  /** The highlighted item. */
+  get current(): MenuItem | undefined {
+    return this.visibleRows()[this.index]?.item;
+  }
+
   /** Change an item's label (found by its shortcut key). */
   setLabel(key: string, label: string) {
     const r = this.rows.find((r) => r.item.key === key);

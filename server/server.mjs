@@ -37,7 +37,10 @@ const TYPES = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
 };
+/** Files that must always be re-checked (the page, the app manifest, the service worker). */
+const NO_CACHE = new Set(['.html', '.webmanifest']);
 
 function serveStatic(req, res) {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost');
@@ -64,7 +67,7 @@ function serveStatic(req, res) {
         res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('FRAME LOCK: the game is not built yet (npm run build).');
         return;
       }
-      const isHtml = file.endsWith('.html');
+      const isHtml = NO_CACHE.has(path.extname(file)) || path.basename(file) === 'sw.js';
       res.writeHead(200, {
         'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
         // hashed assets never change; the page itself is always re-checked

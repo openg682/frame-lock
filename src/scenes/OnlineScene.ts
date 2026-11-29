@@ -72,6 +72,9 @@ export class OnlineScene extends Phaser.Scene {
       text(this, px + 22, py + 54 + i * 36, l, { size: 11, color: COLORS.dim, spacing: 2 });
       return text(this, px + 140, py + 52 + i * 36, '', { size: 14, mono: true, color: 0xe8ecff });
     });
+    // change room: both players type the same name (an installed app has no address bar for ?room=)
+    const change = text(this, px + pw - 22, py + 52 + 36, IS_TOUCH ? 'CHANGE' : 'C · CHANGE', { size: 11, ox: 1, color: COLORS.accent, spacing: 2 });
+    change.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.changeRoom());
 
     // ---- mode panel
     const mx = 650;
@@ -107,9 +110,13 @@ export class OnlineScene extends Phaser.Scene {
         this,
         172,
         hy + 40,
-        'One computer runs  npm run server  and  npm run dev -- --host\n' +
-          'Everyone opens  https://<that computer’s IP>:5173/?room=<any name>  (accept the certificate warning once).\n' +
-          'Phones and tablets work too: tilt to run, tap to jump.',
+        import.meta.env.DEV
+          ? 'One computer runs  npm run server  and  npm run dev -- --host\n' +
+              'Everyone opens  https://<that computer’s IP>:5173/?room=<any name>  (accept the certificate warning once).\n' +
+              'Phones and tablets work too: tilt to run, tap to jump.'
+          : 'Both players open this site and use the same ROOM name (press C to change it).\n' +
+              'Phones and tablets: tilt to run, tap to jump. Install it as an app from the title\n' +
+              'screen for fullscreen play.',
         { size: 12, mono: true, color: 0xa4abcc, weight: 'normal' },
       ).setLineSpacing(6);
       keyLabel(this, g, 1070, hy + 14, 'ESC');
@@ -153,12 +160,22 @@ export class OnlineScene extends Phaser.Scene {
         this.pick(this.mode === 'realtime' ? 'turns' : 'realtime');
       } else if (e.code === 'KeyR' && !net.online) {
         net.connect();
+      } else if (e.code === 'KeyC') {
+        this.changeRoom();
       }
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       offKeys();
       offs.forEach((f) => f());
     });
+  }
+
+  private changeRoom() {
+    const name = window.prompt('Room name: both players type the same one', net.roomId());
+    if (name === null) return;
+    sfx.select();
+    net.setRoom(name);
+    this.message = '';
   }
 
   /** Host, once the second device is here: go. */

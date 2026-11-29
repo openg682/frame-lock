@@ -45,6 +45,8 @@ Each level opens with a short intro card (level name, who runs, who's the devil)
 
 ## Phones and tablets
 
+**Install it as an app** for the best phone experience: it opens fullscreen with no address bar (and stays in landscape on Android). On the title screen choose **INSTALL AS AN APP**: Android and desktop Chrome show an install dialog; on iPhone/iPad it shows the steps (Share → Add to Home Screen). In the app, change the room in the lobby (**CHANGE** next to ROOM) since there's no address bar for `?room=`.
+
 Hold the device **sideways** (portrait shows a "turn your phone" screen). The first tap goes fullscreen where the browser allows it.
 
 - **Runner (real-time): tilt to run, tap anywhere to jump** (hold for a higher jump). Tilt is analog: a small tilt walks, a bigger tilt runs.

@@ -1,5 +1,7 @@
 import { CONFIG } from '../config';
 
+const ROOM_KEY = 'framelock.room';
+
 /** Any JSON message relayed between the two browsers. */
 export type NetMsg = { t: string; [k: string]: unknown };
 type Handler = (msg: NetMsg) => void;
@@ -43,8 +45,30 @@ class Net {
     return `ws://localhost:${CONFIG.NET_PORT}`;
   }
 
+  /** Room: from ?room= in the link, else the last one chosen in the lobby (the installed app has no address bar). */
   roomId(): string {
-    return new URLSearchParams(location.search).get('room') || 'default';
+    const fromUrl = new URLSearchParams(location.search).get('room');
+    if (fromUrl) return fromUrl;
+    try {
+      return localStorage.getItem(ROOM_KEY) || 'default';
+    } catch {
+      return 'default';
+    }
+  }
+
+  /** Change room (letters, digits, - and _), remember it, and reconnect. Returns the cleaned name. */
+  setRoom(name: string): string {
+    const clean = name.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'default';
+    try {
+      localStorage.setItem(ROOM_KEY, clean);
+    } catch {
+      /* not remembered */
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('room', clean);
+    history.replaceState(null, '', url);
+    this.connect();
+    return clean;
   }
 
   connect() {

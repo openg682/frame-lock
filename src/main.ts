@@ -11,6 +11,7 @@ import { HowToScene } from './scenes/HowToScene';
 import { match } from './systems/Match';
 import { IS_TOUCH } from './systems/Tilt';
 import { music } from './systems/Music';
+import { registerServiceWorker } from './systems/Install';
 
 const game = new Phaser.Game({
   type: Phaser.WEBGL,
@@ -28,9 +29,11 @@ const game = new Phaser.Game({
   scene: [BootScene, TitleScene, OnlineScene, GameScene, HudScene, ScoreScene, MenuScene, StoppedScene, HowToScene],
 });
 
+registerServiceWorker();
+
 // Phones: on the first tap, go fullscreen and hold landscape where the browser allows it.
 // Done from the DOM event itself: browsers only grant fullscreen inside a real user gesture.
-if (IS_TOUCH) {
+if (IS_TOUCH && !matchMedia('(display-mode: fullscreen)').matches && !matchMedia('(display-mode: standalone)').matches) {
   const goFull = () => {
     const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => void };
     const done = () => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape').catch(() => {});

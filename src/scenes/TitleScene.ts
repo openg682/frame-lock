@@ -9,6 +9,7 @@ import { net } from '../net/Net';
 import { canStopServers, stopServers } from '../systems/Shutdown';
 import { DISPLAY_FONT, Menu, filmEdges, panel, screenBackdrop, text, hex } from '../ui/theme';
 import { IS_TOUCH } from '../systems/Tilt';
+import { install } from '../systems/Install';
 
 /**
  * Local split-screen defeats the point (the devil could just look at the
@@ -16,49 +17,34 @@ import { IS_TOUCH } from '../systems/Tilt';
  */
 const SHOW_LOCAL = import.meta.env.DEV && new URLSearchParams(location.search).has('local');
 
-/** What each menu entry means, shown on the card beside the menu. */
-const ABOUT: { title: string; color: number; lines: string[] }[] = [
-  {
+/** What each menu entry means, shown on the card beside the menu (by shortcut key). */
+const ABOUT: Record<string, { title: string; color: number; lines: string[] }> = {
+  O: {
     title: 'PLAY ONLINE',
     color: COLORS.good,
     lines: [
-      'Two devices on the same Wi-Fi: phones,',
-      'tablets or computers. Each player sees',
-      'only their own role. The devil watches',
-      `the runner ${(CONFIG.DEVIL_DELAY_MS / 1000).toFixed(1)}s late. Host picks the mode.`,
+      'Two devices: phones, tablets or computers.',
+      'Each player sees only their own role.',
+      `The devil watches the runner ${(CONFIG.DEVIL_DELAY_MS / 1000).toFixed(1)}s late.`,
+      'The host picks real-time or turn-based.',
     ],
   },
-  {
-    title: 'REAL-TIME',
+  '1': {
+    title: 'REAL-TIME (dev)',
     color: COLORS.accent,
-    lines: [
-      'One keyboard, one mouse, one screen.',
-      'The runner races to the door.',
-      `The devil places traps, but sees the runner ${(CONFIG.DEVIL_DELAY_MS / 1000).toFixed(1)}s late.`,
-      'Swap seats after every level.',
-    ],
+    lines: ['Local split-screen, for testing only.'],
   },
-  {
-    title: 'TURN-BASED',
+  '2': {
+    title: 'TURN-BASED (dev)',
     color: COLORS.energy,
-    lines: [
-      `The runner plans ${CONFIG.PLAN_STEPS} steps at a time.`,
-      'Meanwhile the devil lays traps,',
-      'guessing where those steps will land.',
-      'Then the turn plays out. No reflexes needed.',
-    ],
+    lines: ['Local split-screen, for testing only.'],
   },
-  {
+  H: {
     title: 'HOW TO PLAY',
     color: 0xb8bfdc,
     lines: ['Controls for both roles, every trap,', 'the turn-based keys and scoring.'],
   },
-  {
-    title: 'STOP',
-    color: COLORS.danger,
-    lines: ['Closes the game and both servers', '(the dev server and the online relay).'],
-  },
-  {
+  M: {
     title: 'MUSIC',
     color: 0xb8bfdc,
     lines: [
@@ -68,7 +54,22 @@ const ABOUT: { title: string; color: number; lines: string[] }[] = [
       "hears the runner's drums half a second late.",
     ],
   },
-];
+  I: {
+    title: 'INSTALL AS AN APP',
+    color: COLORS.accent,
+    lines: [
+      'Adds FRAME LOCK to your home screen.',
+      'It opens fullscreen with no address bar,',
+      'which is much better for landscape',
+      'play on a phone.',
+    ],
+  },
+  Q: {
+    title: 'STOP',
+    color: COLORS.danger,
+    lines: ['Closes the game and both servers', '(the dev server and the online relay).'],
+  },
+};
 
 /** Title: logo, a runner hopping with its delayed ghost behind it, and the mode menu. */
 export class TitleScene extends Phaser.Scene {
@@ -80,7 +81,7 @@ export class TitleScene extends Phaser.Scene {
   private aboutG!: Phaser.GameObjects.Graphics;
   private aboutTitle!: Phaser.GameObjects.Text;
   private aboutBody!: Phaser.GameObjects.Text;
-  private shownAbout = -1;
+  private shownAbout = '';
   private canStop = false;
   private busy = false;
 
@@ -94,7 +95,7 @@ export class TitleScene extends Phaser.Scene {
     const H = CONFIG.GAME_H;
     const cx = W / 2;
     this.busy = false;
-    this.shownAbout = -1;
+    this.shownAbout = '';
     this.canStop = false;
     this.cameras.main.setBackgroundColor(COLORS.screenBg).fadeIn(300);
     screenBackdrop(this, W, H);
@@ -156,6 +157,14 @@ export class TitleScene extends Phaser.Scene {
         action: (): void => this.menu.setLabel('M', `MUSIC: ${music.toggleMute() ? 'ON' : 'OFF'}`),
       },
       {
+        label: 'INSTALL AS AN APP',
+        sub: 'fullscreen on your phone, no address bar',
+        key: 'I',
+        color: COLORS.accent,
+        visible: () => install.available,
+        action: () => this.installApp(),
+      },
+      {
         label: 'STOP GAME & CLOSE SERVERS',
         key: 'Q',
         color: COLORS.danger,
@@ -183,7 +192,11 @@ export class TitleScene extends Phaser.Scene {
       this.menu.layout();
     });
     const off = onKeyDown(() => sfx.unlock());
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+    const offInstall = install.onChange(() => this.scene.isActive() && this.menu.layout());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      off();
+      offInstall();
+    });
     this.history = [];
   }
 
@@ -196,8 +209,46 @@ export class TitleScene extends Phaser.Scene {
     stopServers().then((ok) => this.scene.start('Stopped', { ok }));
   }
 
-  private drawAbout(i: number) {
-    const a = ABOUT[i];
+  /** Chrome/Android: the browser's install dialog. iPhone/iPad: the Add to Home Screen steps. */
+  private installApp() {
+    if (install.canPrompt) {
+      install.prompt().then(() => this.scene.isActive() && this.menu.layout());
+      return;
+    }
+    this.menu.setEnabled(false);
+    const W = CONFIG.GAME_W;
+    const H = CONFIG.GAME_H;
+    const layer: Phaser.GameObjects.GameObject[] = [];
+    const dim = this.add.rectangle(0, 0, W, H, 0x05060b, 0.85).setOrigin(0).setInteractive();
+    const g = this.add.graphics();
+    panel(g, W / 2 - 330, 150, 660, 400, { radius: 18, fill: 0x0c0e19, alpha: 0.98 });
+    g.fillStyle(COLORS.accent, 1).fillRoundedRect(W / 2 - 330, 150, 660, 5, { tl: 18, tr: 18, bl: 0, br: 0 });
+    layer.push(
+      dim,
+      g,
+      text(this, W / 2, 196, 'ADD FRAME LOCK TO YOUR HOME SCREEN', { size: 20, ox: 0.5, weight: '900', spacing: 2 }),
+      text(
+        this,
+        W / 2 - 280,
+        252,
+        '1.   Tap the Share button  ( □↑ )  in Safari’s toolbar\n\n' +
+          '2.   Scroll down and tap  “Add to Home Screen”\n\n' +
+          '3.   Tap  “Add”, then open FRAME LOCK from your home screen\n\n' +
+          '4.   Turn your phone sideways and play fullscreen',
+        { size: 17, color: 0xc6cbe6, weight: 'normal' },
+      ),
+      text(this, W / 2, 516, 'TAP ANYWHERE TO CLOSE', { size: 12, color: COLORS.dim, ox: 0.5, spacing: 3 }),
+    );
+    this.time.delayedCall(250, () =>
+      dim.once('pointerdown', () => {
+        layer.forEach((o) => o.destroy());
+        this.menu.setEnabled(true);
+      }),
+    );
+  }
+
+  private drawAbout(key: string) {
+    const a = ABOUT[key] ?? ABOUT.O;
     const g = this.aboutG.clear();
     panel(g, 700, 334, 360, 220, { radius: 14 });
     g.fillStyle(a.color, 1).fillRoundedRect(700, 334, 6, 220, { tl: 14, bl: 14, tr: 0, br: 0 });
@@ -206,13 +257,10 @@ export class TitleScene extends Phaser.Scene {
   }
 
   update(time: number) {
-    // which entry is highlighted: PLAY ONLINE, [local dev rows], HOW TO PLAY, [STOP]
-    const local = SHOW_LOCAL ? 2 : 0;
-    const i = this.menu.index;
-    const idx = i === 0 ? 0 : i <= local ? i : i === local + 1 ? 3 : i === local + 2 ? 5 : 4;
-    if (idx !== this.shownAbout) {
-      this.shownAbout = idx;
-      this.drawAbout(idx);
+    const key = this.menu.current?.key ?? 'O';
+    if (key !== this.shownAbout) {
+      this.shownAbout = key;
+      this.drawAbout(key);
     }
 
     // runner hops in steps; ghost replays the same motion DEVIL_DELAY_MS later

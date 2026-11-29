@@ -56,15 +56,27 @@ class Tilt {
     return this.status === 'ready' && this.hasData;
   }
 
-  /** Ask for motion access (call from a tap: iOS requires a user gesture). */
+  /** Why the last request failed (shown in the lobby, to help on odd browsers). */
+  error = '';
+
+  /**
+   * Ask for motion access. On iOS this must run inside a tap's touchend/click
+   * handler (see enableOnNextTap), and requestPermission must be called on
+   * DeviceMotionEvent itself: called detached, iOS throws instead of asking.
+   */
   async enable(): Promise<TiltStatus> {
     if (typeof DeviceMotionEvent === 'undefined') return (this.status = 'unsupported');
     if (!window.isSecureContext) return (this.status = 'insecure');
-    const req = (DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> }).requestPermission;
-    if (typeof req === 'function') {
+    const DME = DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> };
+    if (typeof DME.requestPermission === 'function') {
       try {
-        if ((await req()) !== 'granted') return (this.status = 'denied');
-      } catch {
+        const answer = await DME.requestPermission(); // called as a method, synchronously within the tap
+        if (answer !== 'granted') {
+          this.error = '';
+          return (this.status = 'denied');
+        }
+      } catch (e) {
+        this.error = e instanceof Error ? e.message : String(e);
         return (this.status = 'denied');
       }
     }
@@ -74,6 +86,21 @@ class Tilt {
     }
     this.status = 'ready';
     return this.status;
+  }
+
+  /**
+   * iOS only shows the motion prompt for a request made while handling the end
+   * of a tap (touchend / click). A game's pointerdown is the START of the tap,
+   * so arm a one-shot listener and ask when the finger lifts.
+   */
+  enableOnNextTap(done: (s: TiltStatus) => void) {
+    const handler = () => {
+      document.removeEventListener('touchend', handler, true);
+      document.removeEventListener('click', handler, true);
+      this.enable().then(done);
+    };
+    document.addEventListener('touchend', handler, true);
+    document.addEventListener('click', handler, true);
   }
 
   private onMotion = (e: DeviceMotionEvent) => {

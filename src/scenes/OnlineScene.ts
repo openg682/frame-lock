@@ -210,7 +210,8 @@ export class OnlineScene extends Phaser.Scene {
     sfx.unlock();
     sfx.select();
     if (this.tiltStep === 'enable') {
-      tilt.enable().then((st) => {
+      // asked when the finger lifts: iOS ignores requests made at touch-down
+      tilt.enableOnNextTap((st) => {
         if (st === 'ready') this.tiltStep = 'center';
       });
     } else if (this.tiltStep === 'center') {
@@ -240,7 +241,7 @@ export class OnlineScene extends Phaser.Scene {
           tilt.status === 'insecure'
             ? 'Tilt needs the secure address: open  https://…:5173  (not http).\nUntil then you get on-screen ◀ ▶ buttons.'
             : tilt.status === 'denied'
-              ? 'Motion access was refused. Allow it in your browser settings and try again,\nor play with the on-screen ◀ ▶ buttons.'
+              ? `Motion access was refused${tilt.error ? ` (${tilt.error.slice(0, 60)})` : ''}. On iPhone: fully close Safari and\nreopen to be asked again. Or play with the on-screen ◀ ▶ buttons.`
               : tilt.status === 'unsupported'
                 ? 'This browser has no motion sensor access: you get on-screen ◀ ▶ buttons.'
                 : 'As the runner you tilt the phone to run and tap the screen to jump.\nTap ENABLE to allow the motion sensor.';

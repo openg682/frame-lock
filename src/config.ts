@@ -50,14 +50,25 @@ export const CONFIG = {
   ECHO_ALPHA: 0.32,
 
   // ------------------------------------------------- mobile: tilt and touch
-  /** Tilt (degrees from centre) ignored around level, so holding still means standing still. */
-  TILT_DEADZONE_DEG: 4,
-  /** Tilt (degrees) at which the runner reaches full speed. */
-  TILT_FULL_DEG: 18,
-  /** >1 gives finer control near the centre (axis = k^curve). */
-  TILT_CURVE: 1.35,
+  /**
+   * Tilt sensitivity levels (LOW / MEDIUM / HIGH): degrees ignored around level
+   * (dead zone) and degrees at which the runner reaches full speed.
+   */
+  TILT_LEVELS: [
+    { name: 'LOW', dead: 3, full: 14 },
+    { name: 'MEDIUM', dead: 2, full: 9 },
+    { name: 'HIGH', dead: 1.5, full: 6 },
+  ],
+  /** Default sensitivity level (index into TILT_LEVELS). */
+  TILT_DEFAULT_LEVEL: 1,
+  /** >1 gives finer control near the centre (axis = k^curve); 1 is linear. */
+  TILT_CURVE: 1.1,
   /** Low-pass factor per motion event (~60 Hz): higher reacts faster, lower is steadier. */
-  TILT_SMOOTHING: 0.3,
+  TILT_SMOOTHING: 0.45,
+  /** Tilt up past this (degrees) to jump; hold it for a higher jump. */
+  TILT_JUMP_DEG: 12,
+  /** ...and come back under this before it can jump again. */
+  TILT_JUMP_RELEASE_DEG: 6,
   /** Calibration: how far (degrees) to tilt right before the direction is learned. */
   TILT_LEARN_DEG: 9,
   /** Devil on a touchscreen: tap a tile, then tap it again within this long to place (ms). */

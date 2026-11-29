@@ -462,26 +462,35 @@ export class HudScene extends Phaser.Scene {
   private drawTouchRun(px: number, py: number, pw: number) {
     const g = this.g;
     const y = py + 44;
-    if (tilt.active) {
+    if (tilt.inUse) {
       const mw = 260;
       const mx = px + 18;
       const a = tilt.axis();
+      const lv = CONFIG.TILT_LEVELS[tilt.level];
       g.fillStyle(0x0b0d18, 1).fillRoundedRect(mx, y + 18, mw, 14, 7);
-      const dead = (CONFIG.TILT_DEADZONE_DEG / CONFIG.TILT_FULL_DEG) * (mw / 2);
+      const dead = (lv.dead / lv.full) * (mw / 2);
       g.fillStyle(0xffffff, 0.06).fillRect(mx + mw / 2 - dead, y + 18, dead * 2, 14);
       g.fillStyle(COLORS.accent, 0.35).fillRect(Math.min(mx + mw / 2, mx + mw / 2 + (a * mw) / 2), y + 20, Math.abs((a * mw) / 2), 10);
       g.fillStyle(COLORS.accent, 1).fillCircle(mx + mw / 2 + (a * (mw - 14)) / 2, y + 25, 8);
-      this.t('tr-tilt', mx, y + 2, 'TILT TO RUN', { size: 11, color: COLORS.accent, spacing: 2 });
+      this.t('tr-tilt', mx, y + 2, `TILT TO RUN  ·  ${tilt.levelName}`, { size: 11, color: COLORS.accent, spacing: 2 });
       this.t('tr-deg', mx + mw, y + 2, `${tilt.offset >= 0 ? '+' : ''}${tilt.offset.toFixed(0)}°`, { size: 11, color: COLORS.dim, ox: 1, mono: true });
+      // up = jump: a little gauge that lights when the tilt-up is past the threshold
+      const jx = mx + mw + 40;
+      const up = Phaser.Math.Clamp(tilt.offsetY / CONFIG.TILT_JUMP_DEG, 0, 1);
+      const jumpOn = touch.jumpHeld || up >= 1;
+      g.fillStyle(0x0b0d18, 1).fillRoundedRect(jx, y + 4, 14, 44, 7);
+      if (up > 0.2) g.fillStyle(jumpOn ? COLORS.good : COLORS.accent, jumpOn ? 1 : 0.5).fillRoundedRect(jx, y + 4 + 44 * (1 - up), 14, 44 * up, 7);
+      this.t('tr-up', jx + 22, y + 26, 'UP\nJUMP', { size: 9, color: jumpOn ? COLORS.good : COLORS.dim, oy: 0.5, spacing: 1 });
     } else {
       this.button('tr-left', px + 18, y, 84, 64, '◀', COLORS.accent, { hold: 'left' }, touch.left);
       this.button('tr-right', px + 112, y, 84, 64, '▶', COLORS.accent, { hold: 'right' }, touch.right);
     }
-    const hx = px + (tilt.active ? 310 : 220);
-    this.t('tr-jump', hx, y + 14, 'TAP ANYWHERE TO JUMP', { size: 15, color: COLORS.text, spacing: 1 });
-    this.t('tr-jump2', hx, y + 38, 'hold for a higher jump  ·  II pauses', { size: 12, color: COLORS.dim, weight: 'normal' });
-    if (!tilt.active && pw > 700) {
-      this.t('tr-notilt', px + pw - 18, y + 26, tilt.status === 'insecure' ? 'tilt needs the https:// address' : 'tilt off: set it up in the lobby', {
+    const hx = px + (tilt.inUse ? 390 : 220);
+    this.t('tr-jump', hx, y + 14, tilt.inUse ? 'TAP OR TILT UP TO JUMP' : 'TAP ANYWHERE TO JUMP', { size: 15, color: COLORS.text, spacing: 1 });
+    this.t('tr-jump2', hx, y + 38, 'hold for a higher jump  ·  II: controls & pause', { size: 12, color: COLORS.dim, weight: 'normal' });
+    if (!tilt.inUse && pw > 700) {
+      const why = tilt.mode === 'buttons' ? 'buttons chosen: switch to tilt in the pause menu' : tilt.status === 'insecure' ? 'tilt needs the https:// address' : 'tilt off: set it up in the lobby';
+      this.t('tr-notilt', px + pw - 18, y + 26, why, {
         size: 11,
         color: COLORS.dim,
         ox: 1,

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { music } from '../systems/Music';
+import { IS_TOUCH, tilt } from '../systems/Tilt';
 import { CONFIG, COLORS } from '../config';
 import { onKeyDown } from '../systems/Keys';
 import { sfx } from '../systems/Sfx';
@@ -27,9 +28,9 @@ export class MenuScene extends Phaser.Scene {
     this.add.rectangle(0, 0, W, H, 0x05060b, 0.78).setOrigin(0).setInteractive(); // swallow clicks
     const g = this.add.graphics();
     const pw = 460;
-    const ph = 382;
+    const ph = IS_TOUCH ? 486 : 382;
     const px = cx - pw / 2;
-    const py = 170;
+    const py = IS_TOUCH ? 110 : 170;
     panel(g, px, py, pw, ph, { radius: 18, fill: 0x0c0e19, alpha: 0.98 });
     g.fillStyle(COLORS.accent, 1).fillRoundedRect(px, py, pw, 5, { tl: 18, tr: 18, bl: 0, br: 0 });
     text(this, cx, py + 30, online ? 'MENU' : 'PAUSED', { size: 34, ox: 0.5, weight: '900', spacing: 4 });
@@ -50,6 +51,24 @@ export class MenuScene extends Phaser.Scene {
     };
     const menu: Menu = new Menu(this, px + 30, py + 104, pw - 60, [
       { label: 'RESUME', key: 'R', action: resume },
+      {
+        label: `CONTROLS: ${tilt.mode === 'tilt' ? 'TILT' : 'BUTTONS'}`,
+        key: 'K',
+        color: COLORS.accent,
+        visible: () => IS_TOUCH,
+        action: (): void => {
+          tilt.setMode(tilt.mode === 'tilt' ? 'buttons' : 'tilt');
+          if (tilt.mode === 'tilt' && tilt.status !== 'ready') tilt.enableOnNextTap(() => {});
+          menu.setLabel('K', `CONTROLS: ${tilt.mode === 'tilt' ? 'TILT' : 'BUTTONS'}`);
+        },
+      },
+      {
+        label: `TILT SENSITIVITY: ${tilt.levelName}`,
+        key: 'V',
+        color: COLORS.accent,
+        visible: () => IS_TOUCH,
+        action: (): void => menu.setLabel('V', `TILT SENSITIVITY: ${tilt.cycleLevel()}`),
+      },
       {
         label: `MUSIC: ${music.muted ? 'OFF' : 'ON'}`,
         key: 'M',

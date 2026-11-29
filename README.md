@@ -49,13 +49,13 @@ Each level opens with a short intro card (level name, who runs, who's the devil)
 
 Hold the device **sideways** (portrait shows a "turn your phone" screen). The first tap goes fullscreen where the browser allows it.
 
-- **Runner (real-time): tilt to run, tap anywhere to jump** (hold for a higher jump). Tilt is analog: a small tilt walks, a bigger tilt runs.
+- **Runner (real-time): tilt left/right to run; tilt up or tap anywhere to jump** (hold for a higher jump). Tilt is analog: a small tilt walks, a bigger tilt runs. Prefer buttons? Switch **CONTROLS: TILT / BUTTONS** in the lobby or the pause menu (**II**), where you can also set **TILT SENSITIVITY** (low / medium / high). Both are remembered.
 - **Runner (turn-based):** tap the step buttons (← → ↑ ↖ ↗ wait), UNDO and GO.
 - **Devil:** tap a tile to preview the trap, tap it again to place it; tap a card to switch traps.
 
-**Tilt setup** (in the lobby, on touchscreens): tap ENABLE TILT (iPhones ask for motion permission), hold the phone how you'll play and tap CENTER, then tilt right once. That teaches the game which way is right on that device (iOS and Android report it with opposite signs) and is remembered. Tilt also re-centres on your grip during every level's intro card.
+**Tilt setup** (in the lobby, on touchscreens): tap ENABLE TILT (iPhones ask for motion permission), hold the phone how you'll play and tap CENTER, then tilt right once and up once. That teaches the game which way is right and up on that device (iOS and Android report it with opposite signs) and is remembered. Tilt also re-centres on your grip during every level's intro card.
 
-How it works: the game reads the gravity vector (not the compass), turns it into the screen's own left-right axis using the screen's rotation, so it works held upright like a steering wheel or flat. Tuning in [`src/config.ts`](src/config.ts): `TILT_DEADZONE_DEG` (4°, ignored around level), `TILT_FULL_DEG` (18°, full speed), `TILT_CURVE` (1.35, finer control near centre), `TILT_SMOOTHING`.
+How it works: the game reads the gravity vector (not the compass), turns it into the screen's own left-right axis using the screen's rotation, so it works held upright like a steering wheel or flat. Tuning in [`src/config.ts`](src/config.ts): `TILT_LEVELS` (per sensitivity: degrees ignored around level, and degrees for full speed: 14° / 9° / 6°), `TILT_JUMP_DEG` (tilt up past 12° to jump), `TILT_CURVE`, `TILT_SMOOTHING`.
 
 If tilt isn't available (motion refused, or the page was opened over plain `http://`), the runner gets on-screen ◀ ▶ buttons instead.
 

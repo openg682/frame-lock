@@ -8,7 +8,7 @@ import { sfx } from '../systems/Sfx';
 import { filmEdges, keyLabel, panel, screenBackdrop, text, hex } from '../ui/theme';
 import { IS_TOUCH, tilt } from '../systems/Tilt';
 
-type TiltStep = 'enable' | 'center' | 'right' | 'done';
+type TiltStep = 'enable' | 'center' | 'right' | 'up' | 'done';
 
 const MODES: { id: GameMode; name: string; sub: string; color: number }[] = [
   { id: 'realtime', name: 'REAL-TIME', sub: 'run and trap live', color: COLORS.accent },
@@ -30,6 +30,8 @@ export class OnlineScene extends Phaser.Scene {
   private tiltG?: Phaser.GameObjects.Graphics;
   private tiltMsg?: Phaser.GameObjects.Text;
   private tiltBtn?: Phaser.GameObjects.Text;
+  private modeBtn?: Phaser.GameObjects.Text;
+  private sensBtn?: Phaser.GameObjects.Text;
 
   constructor() {
     super('Online');
@@ -194,9 +196,9 @@ export class OnlineScene extends Phaser.Scene {
    * teaches the game which way is right on this device.
    */
   private buildTiltSetup(hy: number) {
-    this.tiltStep = tilt.status === 'ready' ? (tilt.learned ? 'done' : 'center') : 'enable';
-    text(this, 172, hy + 16, 'TILT CONTROLS', { size: 11, color: COLORS.accent, spacing: 3 });
-    this.tiltMsg = text(this, 172, hy + 40, '', { size: 14, color: 0xc6cbe6, weight: 'normal' }).setLineSpacing(5);
+    this.tiltStep = tilt.status === 'ready' ? (tilt.learned && tilt.learnedY ? 'done' : 'center') : 'enable';
+    text(this, 172, hy + 16, 'PHONE CONTROLS', { size: 11, color: COLORS.accent, spacing: 3 });
+    this.tiltMsg = text(this, 172, hy + 38, '', { size: 13, color: 0xc6cbe6, weight: 'normal' }).setLineSpacing(4).setWordWrapWidth(450);
     this.tiltG = this.add.graphics();
     this.tiltBtn = text(this, 1010, hy + 56, '', { size: 16, ox: 0.5, oy: 0.5, spacing: 2, color: COLORS.accent });
     this.add
@@ -204,11 +206,31 @@ export class OnlineScene extends Phaser.Scene {
       .setOrigin(0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.onTiltButton());
+    // tilt or buttons, and sensitivity
+    this.modeBtn = text(this, 700, hy + 32, '', { size: 11, ox: 0.5, oy: 0.5, spacing: 1, color: COLORS.accent });
+    this.add
+      .zone(640, hy + 20, 120, 24)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        sfx.select();
+        tilt.setMode(tilt.mode === 'tilt' ? 'buttons' : 'tilt');
+      });
+    this.sensBtn = text(this, 830, hy + 32, '', { size: 11, ox: 0.5, oy: 0.5, spacing: 1, color: COLORS.accent });
+    this.add
+      .zone(770, hy + 20, 120, 24)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        sfx.select();
+        tilt.cycleLevel();
+      });
   }
 
   private onTiltButton() {
     sfx.unlock();
     sfx.select();
+    if (tilt.mode === 'buttons') tilt.setMode('tilt'); // pressing the tilt button means they want tilt
     if (this.tiltStep === 'enable') {
       // asked when the finger lifts: iOS ignores requests made at touch-down
       tilt.enableOnNextTap((st) => {
@@ -217,8 +239,9 @@ export class OnlineScene extends Phaser.Scene {
     } else if (this.tiltStep === 'center') {
       tilt.center();
       this.tiltStep = 'right';
-    } else if (this.tiltStep === 'right') {
-      this.tiltStep = 'done'; // skip: keep the guessed direction
+    } else if (this.tiltStep === 'right' || this.tiltStep === 'up') {
+      this.tiltStep = this.tiltStep === 'right' ? 'up' : 'done'; // skip: keep the guessed direction
+      if (this.tiltStep === 'up') tilt.center();
     } else {
       this.tiltStep = 'center';
     }
@@ -226,53 +249,76 @@ export class OnlineScene extends Phaser.Scene {
 
   private drawTiltSetup(time: number) {
     const g = this.tiltG;
-    if (!g || !this.tiltMsg || !this.tiltBtn) return;
+    if (!g || !this.tiltMsg || !this.tiltBtn || !this.modeBtn || !this.sensBtn) return;
     g.clear();
     const hy = 528;
     if (this.tiltStep === 'right' && tilt.learnRight()) {
+      this.tiltStep = 'up';
+      tilt.center(); // back to level before learning "up"
+      sfx.trapPlace();
+    } else if (this.tiltStep === 'up' && tilt.learnUp()) {
       this.tiltStep = 'done';
       sfx.trapPlace();
     }
     let msg = '';
     let btn = '';
-    switch (this.tiltStep) {
-      case 'enable':
-        msg =
-          tilt.status === 'insecure'
-            ? 'Tilt needs the secure address: open  https://…:5173  (not http).\nUntil then you get on-screen ◀ ▶ buttons.'
-            : tilt.status === 'denied'
-              ? `Motion access was refused${tilt.error ? ` (${tilt.error.slice(0, 60)})` : ''}. On iPhone: fully close Safari and\nreopen to be asked again. Or play with the on-screen ◀ ▶ buttons.`
-              : tilt.status === 'unsupported'
-                ? 'This browser has no motion sensor access: you get on-screen ◀ ▶ buttons.'
-                : 'As the runner you tilt the phone to run and tap the screen to jump.\nTap ENABLE to allow the motion sensor.';
-        btn = 'ENABLE TILT';
-        break;
-      case 'center':
-        msg = 'Hold the phone the way you’ll play (landscape, comfortable angle),\nthen tap CENTER.';
-        btn = 'CENTER';
-        break;
-      case 'right':
-        msg = 'Now tilt the phone to the RIGHT, like steering…';
-        btn = 'SKIP';
-        break;
-      case 'done':
-        msg = 'Tilt is ready. Tilt to run, tap anywhere to jump (hold for higher).\nIt re-centres on your grip at the start of every level.';
-        btn = 'RECALIBRATE';
-        break;
+    if (tilt.mode === 'buttons') {
+      msg = 'Using on-screen buttons: ◀ ▶ to run, tap anywhere else to jump. Switch to TILT here or in the pause menu (II).';
+      btn = this.tiltStep === 'done' ? 'USE TILT' : 'SET UP TILT';
+    } else {
+      switch (this.tiltStep) {
+        case 'enable':
+          msg =
+            tilt.status === 'insecure'
+              ? 'Tilt needs the secure address: open  https://…  (not http). Until then you get on-screen ◀ ▶ buttons.'
+              : tilt.status === 'denied'
+                ? `Motion access was refused${tilt.error ? ` (${tilt.error.slice(0, 60)})` : ''}. On iPhone: fully close Safari and reopen to be asked again. Or switch to BUTTONS.`
+                : tilt.status === 'unsupported'
+                  ? 'This browser has no motion sensor access: switch to BUTTONS.'
+                  : 'As the runner: tilt left/right to run, tilt up (or tap) to jump. Tap ENABLE to allow the motion sensor.';
+          btn = 'ENABLE TILT';
+          break;
+        case 'center':
+          msg = 'Hold the phone the way you’ll play (landscape, comfortable angle), then tap CENTER.';
+          btn = 'CENTER';
+          break;
+        case 'right':
+          msg = 'Now tilt the phone to the RIGHT, like steering…';
+          btn = 'SKIP';
+          break;
+        case 'up':
+          msg = 'Back to level, then tilt the phone UP (the way you’d like to jump)…';
+          btn = 'SKIP';
+          break;
+        case 'done':
+          msg = 'Tilt is ready: left/right to run, tilt up or tap to jump (hold for higher). Re-centres at the start of every level.';
+          btn = 'RECALIBRATE';
+          break;
+      }
     }
     this.tiltMsg.setText(msg);
     this.tiltBtn.setText(btn);
-    const pulse = this.tiltStep === 'right' ? 0.5 + 0.5 * Math.sin(time / 150) : 1;
+    const pulse = this.tiltStep === 'right' || this.tiltStep === 'up' ? 0.5 + 0.5 * Math.sin(time / 150) : 1;
     g.fillStyle(0x141626, 1).fillRoundedRect(900, hy + 30, 220, 54, 12);
     g.lineStyle(2, COLORS.accent, pulse).strokeRoundedRect(900, hy + 30, 220, 54, 12);
-    // live meter
-    if (tilt.active) {
-      const mx = 600;
-      const mw = 260;
+    // switches
+    for (const x of [640, 770]) {
+      g.fillStyle(0x141626, 1).fillRoundedRect(x, hy + 20, 120, 24, 12);
+      g.lineStyle(1, COLORS.accent, 0.7).strokeRoundedRect(x, hy + 20, 120, 24, 12);
+    }
+    this.modeBtn.setText(tilt.mode === 'tilt' ? 'MODE: TILT' : 'MODE: BUTTONS');
+    this.sensBtn.setText(`SENS: ${tilt.levelName}`);
+    // live meters: left/right, and up (jump)
+    if (tilt.active && tilt.mode === 'tilt') {
+      const mx = 640;
+      const mw = 250;
       const a = tilt.axis();
-      g.fillStyle(0x05060b, 1).fillRoundedRect(mx, hy + 84, mw, 10, 5);
-      g.fillStyle(COLORS.accent, 1).fillCircle(mx + mw / 2 + (a * (mw - 10)) / 2, hy + 89, 7);
-      g.lineStyle(1, COLORS.dim, 1).lineBetween(mx + mw / 2, hy + 80, mx + mw / 2, hy + 98);
+      g.fillStyle(0x05060b, 1).fillRoundedRect(mx, hy + 66, mw, 10, 5);
+      g.fillStyle(COLORS.accent, 1).fillCircle(mx + mw / 2 + (a * (mw - 10)) / 2, hy + 71, 7);
+      g.lineStyle(1, COLORS.dim, 1).lineBetween(mx + mw / 2, hy + 62, mx + mw / 2, hy + 80);
+      const up = Phaser.Math.Clamp(tilt.offsetY / CONFIG.TILT_JUMP_DEG, 0, 1);
+      g.fillStyle(0x05060b, 1).fillRoundedRect(mx, hy + 86, mw, 8, 4);
+      g.fillStyle(up >= 1 ? COLORS.good : COLORS.accent, 1).fillRoundedRect(mx, hy + 86, Math.max(8, mw * up), 8, 4);
     }
   }
 

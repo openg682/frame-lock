@@ -30,10 +30,10 @@ export function readKeyboard(): InputState {
     jump: consumeTap('KeyW', 'Space', 'ArrowUp') || isDown('KeyW', 'Space', 'ArrowUp'),
   };
   if (IS_TOUCH) {
-    s.jump = s.jump || touch.jumpHeld || touch.jumpTapped;
+    s.jump = s.jump || touch.jumpHeld || touch.jumpTapped || (tilt.inUse && tilt.jumpHeld());
     touch.jumpTapped = false;
     if (!s.left && !s.right) {
-      if (tilt.active) {
+      if (tilt.inUse) {
         const a = tilt.axis();
         s.axis = a;
         s.left = a < 0;
